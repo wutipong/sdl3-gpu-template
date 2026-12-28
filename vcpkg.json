@@ -1,5 +1,5 @@
 {
-  "name": "font-render-tester",
+  "name": "sdl3-gpu-template",
   "version-string": "0.1.0-dev",
   "dependencies": [
     "sdl3",
@@ -7,7 +7,7 @@
       "name": "imgui",
       "features": [
         "sdl3-binding",
-        "sdl3-renderer-binding"
+        "sdlgpu3-binding"
       ]
     }
   ]
