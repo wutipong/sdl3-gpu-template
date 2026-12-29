@@ -5,6 +5,7 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
+#include "scene.hpp"
 
 constexpr int WINDOW_MINIMUM_WIDTH = 1280;
 constexpr int WINDOW_MINIMUM_HEIGHT = 720;
@@ -83,6 +84,11 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
         return SDL_APP_FAILURE;
     }
 
+
+    if (Init(device, window) != SDL_APP_CONTINUE)
+    {
+        return SDL_APP_FAILURE;
+    }
     return SDL_APP_CONTINUE;
 }
 
@@ -136,6 +142,8 @@ SDL_AppResult SDL_AppIterate(void *appstate)
                                               .cycle = false};
         SDL_GPURenderPass *render_pass = SDL_BeginGPURenderPass(command_buffer, &target_info, 1, nullptr);
 
+        Iterate(device, render_pass);
+
         // Render ImGui
         ImGui_ImplSDLGPU3_RenderDrawData(draw_data, command_buffer, render_pass);
 
@@ -169,6 +177,8 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
     SDL_WaitForGPUIdle(device);
+    Quit(device);
+
     ImGui_ImplSDL3_Shutdown();
     ImGui_ImplSDLGPU3_Shutdown();
     ImGui::DestroyContext();

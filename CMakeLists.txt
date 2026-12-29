@@ -4,7 +4,10 @@ cmake_minimum_required(VERSION 3.19)
 project(sdl3-template)
 
 # add the executable
-add_executable(main "src/main.cpp")
+add_executable(main 
+        "src/main.cpp"
+        "src/scene.cpp"
+)
 
 target_compile_features(main PRIVATE cxx_std_23)
 set_property(TARGET main PROPERTY CXX_STANDARD 23)
@@ -18,11 +21,60 @@ endif ()
 
 find_package(SDL3 CONFIG REQUIRED)
 find_package(imgui CONFIG REQUIRED)
+find_package(SDL3_shadercross CONFIG REQUIRED)
+find_package(unofficial-shaderc CONFIG REQUIRED)
+find_package(glm CONFIG REQUIRED)
 
 target_link_libraries(main PRIVATE
         SDL3::SDL3 
         # SDL3::SDL3main
         imgui::imgui
+        glm::glm
+        SDL3_shadercross::SDL3_shadercross
+)
+
+find_program(SHADERCROSS_EXECUTABLE
+    NAMES shadercross
+    HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/sdl3-shadercross"
+    REQUIRED
+)
+
+find_program(GLSLC_EXECUTABLE
+    NAMES glslc
+    HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/shaderc"
+    REQUIRED
+)
+
+function(target_compile_shaders TARGET_NAME)
+    set(SHADER_OUTPUTS "")
+
+    foreach(SHADER_SRC IN LISTS ARGN)
+        get_filename_component(SHADER_ABS "${SHADER_SRC}" ABSOLUTE)
+        get_filename_component(SHADER_NAME "${SHADER_SRC}" NAME)
+        set(OUT_SPV "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.spv")
+        set(OUT_MSL "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.msl")
+
+        # Example: Compile HLSL or SPIR-V to SPIR-V and Metal (MSL)
+        # Note: shadercross infers stage (.vert/.frag/.comp) and format from file extensions
+        add_custom_command(
+            OUTPUT "${OUT_SPV}" "${OUT_MSL}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/shaders"
+            COMMAND "${GLSLC_EXECUTABLE}" "${SHADER_ABS}" -o "${OUT_SPV}"
+            COMMAND "${SHADERCROSS_EXECUTABLE}" "${OUT_SPV}" -o "${OUT_MSL}"
+            DEPENDS "${SHADER_ABS}"
+            COMMENT "Compiling shader ${SHADER_NAME} with shadercross"
+            VERBATIM
+        )
+        list(APPEND SHADER_OUTPUTS "${OUT_SPV}" "${OUT_MSL}")
+    endforeach()
+
+    add_custom_target(${TARGET_NAME}_Shaders DEPENDS ${SHADER_OUTPUTS})
+    add_dependencies(${TARGET_NAME} ${TARGET_NAME}_Shaders)
+endfunction()
+
+target_compile_shaders(main
+    shaders/positions.vert
+    shaders/solidcolor.frag
 )
 
 function(copy_resources)
