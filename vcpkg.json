@@ -1,7 +1,10 @@
 {
   "name": "sdl3-gpu-template",
   "version-string": "0.1.0-dev",
+  "builtin-baseline": "41536654189961b6bf8ff603207f7efc2cf98ca3",
   "dependencies": [
+    "glm",
+    "sdl3-shadercross",
     "sdl3",
     {
       "name": "imgui",
