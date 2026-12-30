@@ -15,22 +15,8 @@ namespace
 } // namespace
 
 
-SDL_GPUShader *LoadShader(SDL_GPUDevice *device, std::string_view shaderFilename)
+SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename)
 {
-    SDL_GPUShaderStage stage;
-    if (shaderFilename.contains(".vert"))
-    {
-        stage = SDL_GPU_SHADERSTAGE_VERTEX;
-    }
-    else if (shaderFilename.contains(".frag"))
-    {
-        stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
-    }
-    else
-    {
-        SDL_Log("Couldn't deduce shader stage from file name: %.*s", (int)shaderFilename.size(), shaderFilename.data());
-        return nullptr;
-    }
     std::filesystem::path fullPath = std::filesystem::path(SDL_GetBasePath()) / "shaders";
     SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
     const char *entrypoint;
@@ -114,13 +100,13 @@ SDL_AppResult Quit(SDL_GPUDevice *device)
 
 SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *window)
 {
-    auto vertexShader = LoadShader(device, "positions.vert");
+    auto vertexShader = LoadShader(device, SDL_GPU_SHADERSTAGE_VERTEX, "positions.vert");
     if (!vertexShader)
     {
         SDL_Log("Failed to load vertex shader!");
         return nullptr;
     }
-    auto fragmentShader = LoadShader(device, "solidcolor.frag");
+    auto fragmentShader = LoadShader(device, SDL_GPU_SHADERSTAGE_FRAGMENT, "solidcolor.frag");
     if (!fragmentShader)
     {
         SDL_Log("Failed to load fragment shader!");
@@ -266,6 +252,6 @@ SDL_AppResult Iterate(SDL_GPUDevice *device, SDL_GPURenderPass *renderPass)
     SDL_BindGPUVertexBuffers(renderPass, 0, vertexBuffers.data(), vertexBuffers.size());
 
     SDL_DrawGPUPrimitives(renderPass, vertices.size(), 1, 0, 0);
-    // Implement your iteration logic here
+    
     return SDL_APP_CONTINUE;
 }
