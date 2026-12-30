@@ -24,6 +24,7 @@ find_package(imgui CONFIG REQUIRED)
 find_package(SDL3_shadercross CONFIG REQUIRED)
 find_package(unofficial-shaderc CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
+find_package(directx-dxc CONFIG QUIET)
 
 target_link_libraries(main PRIVATE
         SDL3::SDL3 
@@ -53,6 +54,7 @@ function(target_compile_shaders TARGET_NAME)
         get_filename_component(SHADER_NAME "${SHADER_SRC}" NAME)
         set(OUT_SPV "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.spv")
         set(OUT_MSL "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.msl")
+        set(OUT_DXIL "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.dxil")
 
         # Example: Compile HLSL or SPIR-V to SPIR-V and Metal (MSL)
         # Note: shadercross infers stage (.vert/.frag/.comp) and format from file extensions
@@ -65,6 +67,20 @@ function(target_compile_shaders TARGET_NAME)
             COMMENT "Compiling shader ${SHADER_NAME} with shadercross"
             VERBATIM
         )
+
+        if (directx-dxc_FOUND)
+            set(OUT_DXIL "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.dxil")
+            add_custom_command(
+                OUTPUT "${OUT_DXIL}"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/shaders"
+                COMMAND "${SHADERCROSS_EXECUTABLE}" "${OUT_SPV}" -o "${OUT_DXIL}" --target dxil
+                DEPENDS "${OUT_SPV}"
+                COMMENT "Compiling shader ${SHADER_NAME} to DXIL with shadercross"
+                VERBATIM
+            )
+            list(APPEND SHADER_OUTPUTS "${OUT_DXIL}")
+        endif()
+        
         list(APPEND SHADER_OUTPUTS "${OUT_SPV}" "${OUT_MSL}")
     endforeach()
 

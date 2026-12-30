@@ -8,6 +8,10 @@
     "sdl3",
     "shaderc",
     {
+      "name": "directx-dxc",
+      "platform": "windows"
+    },
+    {
       "name": "imgui",
       "features": [
         "sdl3-binding",
