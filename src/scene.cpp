@@ -7,11 +7,13 @@ namespace
 {
     SDL_GPUGraphicsPipeline *pipeline = nullptr;
     SDL_GPUBuffer *vertexBuffer = nullptr;
-    std::array<glm::vec3, 3> vertices{
+    std::array vertices{
         glm::vec3{-1.0f, -1.0f, 0.0f}, // Bottom-Left
         glm::vec3{1.0f, -1.0f, 0.0f}, // Bottom-Right
         glm::vec3{0.0f, 1.0f, 0.0f}, // Top-Middle
     };
+
+    constexpr SDL_FColor clear_color = {0.1f, 0.1f, 0.1f, 1.0f};
 } // namespace
 
 
@@ -240,18 +242,30 @@ SDL_GPUBuffer *CreateVertexBuffer(SDL_GPUDevice *device, std::span<glm::vec3> ve
     return vertexBuffer;
 }
 
-SDL_AppResult Iterate(SDL_GPUDevice *device, SDL_GPURenderPass *renderPass)
+SDL_AppResult Iterate(SDL_GPUDevice *device, SDL_GPUTexture *swapchain_texture, SDL_GPUCommandBuffer *command_buffer)
 {
-    SDL_BindGPUGraphicsPipeline(renderPass, pipeline);
+    SDL_GPUColorTargetInfo target_info = {.texture = swapchain_texture,
+                                          .clear_color = clear_color,
+                                          .load_op = SDL_GPU_LOADOP_CLEAR,
+                                          .store_op = SDL_GPU_STOREOP_STORE,
+                                          .mip_level = 0,
+                                          .layer_or_depth_plane = 0,
+                                          .cycle = false};
+                                          
+    SDL_GPURenderPass *render_pass = SDL_BeginGPURenderPass(command_buffer, &target_info, 1, nullptr);
+
+    SDL_BindGPUGraphicsPipeline(render_pass, pipeline);
     std::array vertexBuffers{
         SDL_GPUBufferBinding{
             .buffer = vertexBuffer,
             .offset = 0,
         },
     };
-    SDL_BindGPUVertexBuffers(renderPass, 0, vertexBuffers.data(), vertexBuffers.size());
+    SDL_BindGPUVertexBuffers(render_pass, 0, vertexBuffers.data(), vertexBuffers.size());
 
-    SDL_DrawGPUPrimitives(renderPass, vertices.size(), 1, 0, 0);
-    
+    SDL_DrawGPUPrimitives(render_pass, vertices.size(), 1, 0, 0);
+
+    SDL_EndGPURenderPass(render_pass);
+
     return SDL_APP_CONTINUE;
 }

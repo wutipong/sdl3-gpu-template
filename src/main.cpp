@@ -15,7 +15,6 @@ constexpr int WINDOW_MINIMUM_WIDTH = 1280;
 constexpr int WINDOW_MINIMUM_HEIGHT = 720;
 constexpr char WINDOW_TITLE[] = "SDL3 GPU template";
 constexpr auto WINDOW_FLAGS = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-constexpr SDL_FColor clear_color = {0.1f, 0.1f, 0.1f, 1.0f};
 
 namespace
 {
@@ -163,39 +162,45 @@ SDL_AppResult SDL_AppIterate(void *appstate)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Hello", "Hello World", window);
     }
 
-    ImDrawData *draw_data = ImGui::GetDrawData();
 
-    SDL_GPUCommandBuffer *command_buffer = SDL_AcquireGPUCommandBuffer(device); // Acquire a GPU command buffer
+    SDL_GPUCommandBuffer *commandBuffer = SDL_AcquireGPUCommandBuffer(device); // Acquire a GPU command buffer
 
-    SDL_GPUTexture *swapchain_texture;
-    SDL_WaitAndAcquireGPUSwapchainTexture(command_buffer, window, &swapchain_texture, nullptr,
+    SDL_GPUTexture *swapchainTexture;
+    SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer, window, &swapchainTexture, nullptr,
                                           nullptr); // Acquire a swapchain texture
 
-    if (swapchain_texture != nullptr)
+    if (swapchainTexture != nullptr)
     {
+
+        if (Iterate(device, swapchainTexture, commandBuffer) != SDL_APP_CONTINUE)
+        {
+            SDL_Log("Iterate returned failure");
+            return SDL_APP_FAILURE;
+        }
+
+        ImDrawData *drawData = ImGui::GetDrawData();
+
         // This is mandatory: call ImGui_ImplSDLGPU3_PrepareDrawData() to upload the vertex/index buffer!
-        ImGui_ImplSDLGPU3_PrepareDrawData(draw_data, command_buffer);
+        ImGui_ImplSDLGPU3_PrepareDrawData(drawData, commandBuffer);
 
         // Setup and start a render pass
-        SDL_GPUColorTargetInfo target_info = {.texture = swapchain_texture,
-                                              .clear_color = clear_color,
-                                              .load_op = SDL_GPU_LOADOP_CLEAR,
-                                              .store_op = SDL_GPU_STOREOP_STORE,
-                                              .mip_level = 0,
-                                              .layer_or_depth_plane = 0,
-                                              .cycle = false};
-        SDL_GPURenderPass *render_pass = SDL_BeginGPURenderPass(command_buffer, &target_info, 1, nullptr);
+        std::array targetInfo = {SDL_GPUColorTargetInfo{.texture = swapchainTexture,
+                                                        .load_op = SDL_GPU_LOADOP_LOAD,
+                                                        .store_op = SDL_GPU_STOREOP_STORE,
+                                                        .mip_level = 0,
+                                                        .layer_or_depth_plane = 0,
+                                                        .cycle = false}};
 
-        Iterate(device, render_pass);
+        auto *renderPass = SDL_BeginGPURenderPass(commandBuffer, targetInfo.data(), targetInfo.size(), nullptr);
 
         // Render ImGui
-        ImGui_ImplSDLGPU3_RenderDrawData(draw_data, command_buffer, render_pass);
+        ImGui_ImplSDLGPU3_RenderDrawData(drawData, commandBuffer, renderPass);
 
-        SDL_EndGPURenderPass(render_pass);
+        SDL_EndGPURenderPass(renderPass);
     }
 
     // Submit the command buffer
-    SDL_SubmitGPUCommandBuffer(command_buffer);
+    SDL_SubmitGPUCommandBuffer(commandBuffer);
 
     auto endTime = SDL_GetTicksNS();
     frameTimeHistory.push((endTime - startTime) / 1'000'000.0f); // Convert nanoseconds to milliseconds

@@ -8,7 +8,7 @@
 #include <string>
 
 SDL_AppResult Init(SDL_GPUDevice *device, SDL_Window *window);
-SDL_AppResult Iterate(SDL_GPUDevice *device, SDL_GPURenderPass *renderPass);
+SDL_AppResult Iterate(SDL_GPUDevice *device, SDL_GPUTexture *swapchain_texture, SDL_GPUCommandBuffer *command_buffer);
 SDL_AppResult Quit(SDL_GPUDevice *device);
 
 SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename);
