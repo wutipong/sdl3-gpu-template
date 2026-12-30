@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include <array>
 #include <filesystem>
+#include <format>
 
 namespace
 {
@@ -26,19 +27,19 @@ SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::
     SDL_GPUShaderFormat backendFormats = SDL_GetGPUShaderFormats(device);
     if (backendFormats & SDL_GPU_SHADERFORMAT_SPIRV)
     {
-        fullPath /= std::string(shaderFilename) + ".spv";
+        fullPath /= std::format("{}.spv", shaderFilename);
         format = SDL_GPU_SHADERFORMAT_SPIRV;
         entrypoint = "main";
     }
     else if (backendFormats & SDL_GPU_SHADERFORMAT_MSL)
     {
-        fullPath /= std::string(shaderFilename) + ".msl";
+        fullPath /= std::format("{}.msl", shaderFilename);
         format = SDL_GPU_SHADERFORMAT_MSL;
         entrypoint = "main0";
     }
     else if (backendFormats & SDL_GPU_SHADERFORMAT_DXIL)
     {
-        fullPath /= std::string(shaderFilename) + ".dxil";
+        fullPath /= std::format("{}.dxil", shaderFilename);
         format = SDL_GPU_SHADERFORMAT_DXIL;
         entrypoint = "main";
     }
