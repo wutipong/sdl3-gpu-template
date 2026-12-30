@@ -56,8 +56,6 @@ function(target_compile_shaders TARGET_NAME)
         set(OUT_MSL "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.msl")
         set(OUT_DXIL "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.dxil")
 
-        # Example: Compile HLSL or SPIR-V to SPIR-V and Metal (MSL)
-        # Note: shadercross infers stage (.vert/.frag/.comp) and format from file extensions
         add_custom_command(
             OUTPUT "${OUT_SPV}" "${OUT_MSL}"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/shaders"
@@ -80,7 +78,7 @@ function(target_compile_shaders TARGET_NAME)
             )
             list(APPEND SHADER_OUTPUTS "${OUT_DXIL}")
         endif()
-        
+
         list(APPEND SHADER_OUTPUTS "${OUT_SPV}" "${OUT_MSL}")
     endforeach()
 
