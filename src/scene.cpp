@@ -100,6 +100,8 @@ SDL_AppResult Quit(SDL_GPUDevice *device)
     return SDL_APP_CONTINUE;
 }
 
+SDL_AppResult OnEvent(void *appstate, SDL_Event *event) { return SDL_APP_CONTINUE; }
+
 SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *window)
 {
     auto vertexShader = LoadShader(device, SDL_GPU_SHADERSTAGE_VERTEX, "positions.vert");
@@ -251,7 +253,7 @@ SDL_AppResult Iterate(SDL_GPUDevice *device, SDL_GPUTexture *swapchain_texture, 
                                           .mip_level = 0,
                                           .layer_or_depth_plane = 0,
                                           .cycle = false};
-                                          
+
     SDL_GPURenderPass *render_pass = SDL_BeginGPURenderPass(command_buffer, &target_info, 1, nullptr);
 
     SDL_BindGPUGraphicsPipeline(render_pass, pipeline);
