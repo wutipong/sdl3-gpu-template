@@ -54,7 +54,6 @@ function(target_compile_shaders TARGET_NAME)
         get_filename_component(SHADER_NAME "${SHADER_SRC}" NAME)
         set(OUT_SPV "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.spv")
         set(OUT_MSL "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.msl")
-        set(OUT_DXIL "${CMAKE_CURRENT_BINARY_DIR}/shaders/${SHADER_NAME}.dxil")
 
         add_custom_command(
             OUTPUT "${OUT_SPV}" "${OUT_MSL}"
