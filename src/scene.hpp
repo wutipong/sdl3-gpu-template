@@ -37,7 +37,8 @@ SDL_AppResult Iterate(AppState *state);
 SDL_AppResult Quit(AppState *state);
 SDL_AppResult OnEvent(AppState *state, SDL_Event *event);
 
-SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename);
+SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename,
+                          Uint32 numUniformBuffers);
 SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *window,
                                         std::string_view vertexShaderFilename, std::string_view fragmentShaderFilename);
 

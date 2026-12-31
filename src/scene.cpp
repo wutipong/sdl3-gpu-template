@@ -11,7 +11,8 @@
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <glm/gtc/matrix_transform.hpp>
 
-SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename)
+SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename,
+                          Uint32 numUniformBuffers)
 {
     std::filesystem::path fullPath = std::filesystem::path(SDL_GetBasePath()) / "shaders";
     SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
@@ -56,6 +57,10 @@ SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::
         .entrypoint = entrypoint,
         .format = format,
         .stage = stage,
+        .num_samplers = 0,
+        .num_storage_textures = 0,
+        .num_storage_buffers = 0,
+        .num_uniform_buffers = numUniformBuffers,
     };
     SDL_GPUShader *shader = SDL_CreateGPUShader(device, &shaderInfo);
     if (shader == nullptr)
@@ -133,13 +138,13 @@ SDL_AppResult OnEvent(AppState *state, SDL_Event *event) { return SDL_APP_CONTIN
 SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *window,
                                         std::string_view vertexShaderFilename, std::string_view fragmentShaderFilename)
 {
-    auto vertexShader = LoadShader(device, SDL_GPU_SHADERSTAGE_VERTEX, vertexShaderFilename);
+    auto vertexShader = LoadShader(device, SDL_GPU_SHADERSTAGE_VERTEX, vertexShaderFilename, 2);
     if (!vertexShader)
     {
         SDL_Log("Failed to load vertex shader!");
         return nullptr;
     }
-    auto fragmentShader = LoadShader(device, SDL_GPU_SHADERSTAGE_FRAGMENT, fragmentShaderFilename);
+    auto fragmentShader = LoadShader(device, SDL_GPU_SHADERSTAGE_FRAGMENT, fragmentShaderFilename, 0);
     if (!fragmentShader)
     {
         SDL_Log("Failed to load fragment shader!");
@@ -162,6 +167,18 @@ SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *windo
             .buffer_slot = 0,
             .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
             .offset = 0 * sizeof(float),
+        },
+        SDL_GPUVertexAttribute{
+            .location = 1,
+            .buffer_slot = 0,
+            .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+            .offset = 3 * sizeof(float),
+        },
+        SDL_GPUVertexAttribute{
+            .location = 2,
+            .buffer_slot = 0,
+            .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+            .offset = 6 * sizeof(float),
         },
     };
 
@@ -376,7 +393,7 @@ SDL_AppResult Iterate(AppState *state)
     SDL_PushGPUVertexUniformData(state->command_buffer, 0, &scene.viewProj, sizeof(glm::mat4));
     SDL_PushGPUVertexUniformData(state->command_buffer, 1, &scene.model, sizeof(glm::mat4));
 
-    SDL_DrawGPUPrimitives(renderPass, scene.vertices.size(), 1, 0, 0);
+    SDL_DrawGPUPrimitives(renderPass, scene.indices.size(), 1, 0, 0);
 
     SDL_EndGPURenderPass(renderPass);
 
