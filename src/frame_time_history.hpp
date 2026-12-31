@@ -10,7 +10,7 @@
 template <std::size_t Capacity = 120>
 struct FrameTimeHistory
 {
-    std::array<float, Capacity> samples {};
+    std::array<float, Capacity> samples{};
     std::size_t offset = 0;
 
     void push(float ms)

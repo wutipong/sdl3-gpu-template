@@ -13,6 +13,7 @@ struct AppState
     SDL_GPUDevice *device;
     SDL_GPUCommandBuffer *command_buffer;
     SDL_GPUTexture *swapchainTexture;
+
     ImGuiStyle unscaled_style;
     FrameTimeHistory<> frameTimeHistory;
 
