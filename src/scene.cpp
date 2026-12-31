@@ -111,7 +111,7 @@ SDL_AppResult Init(AppState *state)
     SDL_GetWindowSize(state->window, &w, &h);
 
     scene.model = glm::mat4(1.0f);
-    scene.cameraPosition = glm::vec3(0.0f, 0.0f, 3.0f);
+    scene.cameraPosition = glm::vec3(10.0f, 10.0f, 10.0f);
 
     glm::mat4 view = glm::lookAt(scene.cameraPosition, glm::vec3(0.0f, 0.0f, -1.0f), glm::vec3(0.0f, 1.0f, 0.0f));
     glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(w) / static_cast<float>(h), 0.1f, 100.0f);
@@ -365,11 +365,11 @@ SDL_AppResult Iterate(AppState *state)
 {
     auto &scene = std::any_cast<SceneState &>(state->scene);
     SDL_GPUColorTargetInfo target_info = {.texture = state->swapchainTexture,
+                                          .mip_level = 0,
+                                          .layer_or_depth_plane = 0,
                                           .clear_color = scene.clearColor,
                                           .load_op = SDL_GPU_LOADOP_CLEAR,
                                           .store_op = SDL_GPU_STOREOP_STORE,
-                                          .mip_level = 0,
-                                          .layer_or_depth_plane = 0,
                                           .cycle = false};
 
     SDL_GPURenderPass *renderPass = SDL_BeginGPURenderPass(state->command_buffer, &target_info, 1, nullptr);
@@ -393,7 +393,7 @@ SDL_AppResult Iterate(AppState *state)
     SDL_PushGPUVertexUniformData(state->command_buffer, 0, &scene.viewProj, sizeof(glm::mat4));
     SDL_PushGPUVertexUniformData(state->command_buffer, 1, &scene.model, sizeof(glm::mat4));
 
-    SDL_DrawGPUPrimitives(renderPass, scene.indices.size(), 1, 0, 0);
+    SDL_DrawGPUIndexedPrimitives(renderPass, scene.indices.size(), 1, 0, 0, 0);
 
     SDL_EndGPURenderPass(renderPass);
 
