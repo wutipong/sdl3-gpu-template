@@ -8,6 +8,26 @@
 #include <string>
 #include "app_state.hpp"
 
+struct Vertex
+{
+    glm::vec3 position;
+    glm::vec3 normal;
+    glm::vec2 texcoord;
+};
+
+struct SceneState
+{
+    SDL_GPUGraphicsPipeline *pipeline = nullptr;
+    
+    SDL_GPUBuffer *vertexBuffer = nullptr;
+    SDL_GPUBuffer *indexBuffer = nullptr;
+
+    std::vector<Vertex> vertices = {};
+    std::vector<uint32_t> indices = {};
+
+    SDL_FColor clearColor = {0.1f, 0.1f, 0.1f, 1.0f};
+};
+
 SDL_AppResult Init(AppState *state);
 SDL_AppResult Iterate(AppState *state);
 SDL_AppResult Quit(AppState *state);
@@ -16,6 +36,10 @@ SDL_AppResult OnEvent(AppState *state, SDL_Event *event);
 SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename);
 SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *window,
                                         std::string_view vertexShaderFilename, std::string_view fragmentShaderFilename);
-SDL_GPUBuffer *CreateVertexBuffer(SDL_GPUDevice *device, std::span<glm::vec3> vertices);
+
+SDL_GPUBuffer *CreateVertexBuffer(SDL_GPUDevice *device, std::span<Vertex> vertices);
+SDL_GPUBuffer *CreateIndexBuffer(SDL_GPUDevice *device, std::span<uint32_t> indices);
+
+std::optional<std::tuple<std::vector<Vertex>, std::vector<uint32_t>>> LoadGLTF(std::string_view path);
 
 #endif // SCENE_HPP

@@ -25,13 +25,14 @@ find_package(SDL3_shadercross CONFIG REQUIRED)
 find_package(unofficial-shaderc CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(directx-dxc CONFIG QUIET)
+find_package(fastgltf CONFIG REQUIRED)
 
 target_link_libraries(main PRIVATE
         SDL3::SDL3 
-        # SDL3::SDL3main
         imgui::imgui
         glm::glm
         SDL3_shadercross::SDL3_shadercross
+        fastgltf::fastgltf
 )
 
 find_program(SHADERCROSS_EXECUTABLE
@@ -106,3 +107,9 @@ function(copy_resources)
                 COMMAND ${CMAKE_COMMAND} -E copy ${COPY_RESOURCES_INPUT_FILES} "$<TARGET_FILE_DIR:main>/${COPY_RESOURCES_DESTINATION}/"
         )
 endfunction()
+
+copy_resources(
+    TARGET CopyAssets
+    DESTINATION assets
+    INPUT assets/cube.glb
+)

@@ -1,22 +1,11 @@
 #include "scene.hpp"
 #include <SDL3/SDL.h>
 #include <array>
+#include <fastgltf/core.hpp>
+#include <fastgltf/glm_element_traits.hpp>
+#include <fastgltf/tools.hpp>
 #include <filesystem>
 #include <format>
-
-struct SceneState
-{
-    SDL_GPUGraphicsPipeline *pipeline = nullptr;
-    SDL_GPUBuffer *vertexBuffer = nullptr;
-    std::array<glm::vec3, 3> vertices{
-        glm::vec3{-1.0f, -1.0f, 0.0f}, // Bottom-Left
-        glm::vec3{1.0f, -1.0f, 0.0f}, // Bottom-Right
-        glm::vec3{0.0f, 1.0f, 0.0f}, // Top-Middle
-    };
-
-    SDL_FColor clearColor = {0.1f, 0.1f, 0.1f, 1.0f};
-};
-
 
 SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename)
 {
@@ -87,12 +76,28 @@ SDL_AppResult Init(AppState *state)
         return SDL_APP_FAILURE;
     }
 
-    scene.vertexBuffer = CreateVertexBuffer(state->device, std::span<glm::vec3>(scene.vertices));
+    auto gltfData = LoadGLTF("assets/cube.glb");
+    if (!gltfData)
+    {
+        SDL_Log("Failed to load glTF model!");
+        return SDL_APP_FAILURE;
+    }
+    std::tie(scene.vertices, scene.indices) = *gltfData;
+
+    scene.vertexBuffer = CreateVertexBuffer(state->device, std::span<Vertex>(scene.vertices));
     if (!scene.vertexBuffer)
     {
         SDL_Log("Failed to create vertex buffer!");
         return SDL_APP_FAILURE;
     }
+
+    scene.indexBuffer = CreateIndexBuffer(state->device, std::span<uint32_t>(scene.indices));
+    if (!scene.indexBuffer)
+    {
+        SDL_Log("Failed to create index buffer!");
+        return SDL_APP_FAILURE;
+    }
+
     return SDL_APP_CONTINUE;
 }
 
@@ -102,6 +107,8 @@ SDL_AppResult Quit(AppState *state)
 
     SDL_ReleaseGPUGraphicsPipeline(state->device, scene.pipeline);
     SDL_ReleaseGPUBuffer(state->device, scene.vertexBuffer);
+    SDL_ReleaseGPUBuffer(state->device, scene.indexBuffer);
+
     return SDL_APP_CONTINUE;
 }
 
@@ -127,7 +134,7 @@ SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *windo
     std::array vertexBufferDescriptions{
         SDL_GPUVertexBufferDescription{
             .slot = 0,
-            .pitch = sizeof(glm::vec3),
+            .pitch = sizeof(Vertex),
             .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
             .instance_step_rate = 0,
         },
@@ -142,6 +149,7 @@ SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *windo
         },
     };
 
+
     std::array colorTargetDescriptions{
         SDL_GPUColorTargetDescription{.format = SDL_GetGPUSwapchainTextureFormat(device, window)}};
 
@@ -155,6 +163,7 @@ SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *windo
                 .vertex_attributes = vertexAttributes.data(),
                 .num_vertex_attributes = vertexAttributes.size(),
             },
+
         .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
         .rasterizer_state =
             SDL_GPURasterizerState{
@@ -180,9 +189,9 @@ SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *windo
     return pipeline;
 }
 
-SDL_GPUBuffer *CreateVertexBuffer(SDL_GPUDevice *device, std::span<glm::vec3> vertices)
+SDL_GPUBuffer *CreateVertexBuffer(SDL_GPUDevice *device, std::span<Vertex> vertices)
 {
-    Uint32 verticesSize = vertices.size() * sizeof(glm::vec3);
+    Uint32 verticesSize = vertices.size() * sizeof(Vertex);
 
     SDL_GPUBufferCreateInfo vertexBufferCreateInfo = SDL_GPUBufferCreateInfo{
         .usage = SDL_GPU_BUFFERUSAGE_VERTEX,
@@ -206,7 +215,7 @@ SDL_GPUBuffer *CreateVertexBuffer(SDL_GPUDevice *device, std::span<glm::vec3> ve
         return nullptr;
     }
 
-    glm::vec3 *transferData = static_cast<glm::vec3 *>(SDL_MapGPUTransferBuffer(device, transferBuffer, false));
+    Vertex *transferData = static_cast<Vertex *>(SDL_MapGPUTransferBuffer(device, transferBuffer, false));
     if (transferData == nullptr)
     {
         SDL_Log("Couldn't map transfer buffer: %s", SDL_GetError());
@@ -250,6 +259,75 @@ SDL_GPUBuffer *CreateVertexBuffer(SDL_GPUDevice *device, std::span<glm::vec3> ve
     return vertexBuffer;
 }
 
+SDL_GPUBuffer *CreateIndexBuffer(SDL_GPUDevice *device, std::span<uint32_t> indices)
+{
+    Uint32 indicesSize = indices.size() * sizeof(uint32_t);
+    SDL_GPUBufferCreateInfo indexBufferCreateInfo = SDL_GPUBufferCreateInfo{
+        .usage = SDL_GPU_BUFFERUSAGE_INDEX,
+        .size = indicesSize,
+    };
+    auto indexBuffer = SDL_CreateGPUBuffer(device, &indexBufferCreateInfo);
+    if (indexBuffer == nullptr)
+    {
+        SDL_Log("Couldn't create index buffer: %s", SDL_GetError());
+        return nullptr;
+    }
+
+    SDL_GPUTransferBufferCreateInfo transferBufferCreateInfo = SDL_GPUTransferBufferCreateInfo{
+        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+        .size = indicesSize,
+    };
+    SDL_GPUTransferBuffer *transferBuffer = SDL_CreateGPUTransferBuffer(device, &transferBufferCreateInfo);
+    if (transferBuffer == nullptr)
+    {
+        SDL_Log("Couldn't create transfer buffer: %s", SDL_GetError());
+        return nullptr;
+    }
+
+    uint32_t *transferData = static_cast<uint32_t *>(SDL_MapGPUTransferBuffer(device, transferBuffer, false));
+    if (transferData == nullptr)
+    {
+        SDL_Log("Couldn't map transfer buffer: %s", SDL_GetError());
+        SDL_ReleaseGPUTransferBuffer(device, transferBuffer);
+        return nullptr;
+    }
+    memcpy(transferData, indices.data(), indicesSize);
+    SDL_UnmapGPUTransferBuffer(device, transferBuffer);
+
+    SDL_GPUCommandBuffer *uploadCmdBuf = SDL_AcquireGPUCommandBuffer(device);
+    if (uploadCmdBuf == nullptr)
+    {
+        SDL_Log("Couldn't acquire GPU command buffer: %s", SDL_GetError());
+        return nullptr;
+    }
+
+    SDL_GPUCopyPass *copyPass = SDL_BeginGPUCopyPass(uploadCmdBuf);
+    SDL_GPUTransferBufferLocation bufferLocation = SDL_GPUTransferBufferLocation{
+        .transfer_buffer = transferBuffer,
+        .offset = 0,
+    };
+
+    SDL_GPUBufferRegion bufferRegion = SDL_GPUBufferRegion{
+        .buffer = indexBuffer,
+        .offset = 0,
+        .size = indicesSize,
+    };
+
+    SDL_UploadToGPUBuffer(copyPass, &bufferLocation, &bufferRegion, false);
+
+    SDL_EndGPUCopyPass(copyPass);
+    if (!SDL_SubmitGPUCommandBuffer(uploadCmdBuf))
+    {
+        SDL_Log("Couldn't submit GPU command buffer: %s", SDL_GetError());
+        SDL_ReleaseGPUTransferBuffer(device, transferBuffer);
+        return nullptr;
+    }
+
+    SDL_ReleaseGPUTransferBuffer(device, transferBuffer);
+
+    return indexBuffer;
+}
+
 SDL_AppResult Iterate(AppState *state)
 {
     auto &scene = std::any_cast<SceneState &>(state->scene);
@@ -270,11 +348,92 @@ SDL_AppResult Iterate(AppState *state)
             .offset = 0,
         },
     };
+
     SDL_BindGPUVertexBuffers(renderPass, 0, vertexBuffers.data(), vertexBuffers.size());
+
+    SDL_GPUBufferBinding indexBuffer = {
+        .buffer = scene.indexBuffer,
+        .offset = 0,
+    };
+    
+    SDL_BindGPUIndexBuffer(renderPass, &indexBuffer, SDL_GPU_INDEXELEMENTSIZE_32BIT);
 
     SDL_DrawGPUPrimitives(renderPass, scene.vertices.size(), 1, 0, 0);
 
     SDL_EndGPURenderPass(renderPass);
 
     return SDL_APP_CONTINUE;
+}
+
+std::optional<std::tuple<std::vector<Vertex>, std::vector<uint32_t>>> LoadGLTF(std::string_view path)
+{
+    std::filesystem::path fullPath = std::filesystem::path(SDL_GetBasePath()) / path;
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+
+    auto data = fastgltf::GltfDataBuffer::FromPath(fullPath);
+
+    if (data.error() != fastgltf::Error::None)
+    {
+        SDL_Log("Failed to load GLTF file: %s", fullPath.string().c_str());
+        return std::nullopt;
+    }
+
+    constexpr auto options = fastgltf::Options::LoadExternalBuffers | fastgltf::Options::GenerateMeshIndices;
+
+    fastgltf::Parser parser;
+    auto asset = parser.loadGltf(data.get(), fullPath.parent_path(), options);
+    if (auto error = asset.error(); error != fastgltf::Error::None)
+    {
+        SDL_Log("Failed to parse glTF: %s", std::string(fastgltf::getErrorMessage(error)).c_str());
+        return std::nullopt;
+    }
+
+    fastgltf::Asset &gltf = asset.get();
+    if (gltf.meshes.empty())
+    {
+        SDL_Log("No meshes found in GLTF file: %s", fullPath.string().c_str());
+        return std::nullopt;
+    }
+
+    auto &mesh = gltf.meshes[0];
+    auto posIt = mesh.primitives[0].findAttribute("POSITION");
+
+    if (posIt == mesh.primitives[0].attributes.end())
+    {
+        SDL_Log("No POSITION attribute found in mesh: %s", fullPath.string().c_str());
+        return std::nullopt;
+    }
+    const auto &posAccessor = gltf.accessors[posIt->accessorIndex];
+
+    vertices.resize(posAccessor.count);
+    fastgltf::iterateAccessorWithIndex<glm::vec3>(gltf, posAccessor, [&](glm::vec3 pos, std::size_t idx)
+                                                  { vertices[idx].position = pos; });
+
+
+    if (auto normIt = mesh.primitives[0].findAttribute("NORMAL"); normIt != mesh.primitives[0].attributes.end())
+    {
+        const auto &normAccessor = gltf.accessors[normIt->accessorIndex];
+        fastgltf::iterateAccessorWithIndex<glm::vec3>(gltf, normAccessor, [&](glm::vec3 normal, std::size_t idx)
+                                                      { vertices[idx].normal = normal; });
+    }
+
+    if (auto uvIt = mesh.primitives[0].findAttribute("TEXCOORD_0"); uvIt != mesh.primitives[0].attributes.end())
+    {
+        const auto &uvAccessor = gltf.accessors[uvIt->accessorIndex];
+        fastgltf::iterateAccessorWithIndex<glm::vec2>(gltf, uvAccessor, [&](glm::vec2 uv, std::size_t idx)
+                                                      { vertices[idx].texcoord = uv; });
+    }
+
+    // 4. Indices (Optional)
+    if (mesh.primitives[0].indicesAccessor.has_value())
+    {
+        const auto &indexAccessor = gltf.accessors[*mesh.primitives[0].indicesAccessor];
+        indices.resize(indexAccessor.count);
+
+        fastgltf::iterateAccessorWithIndex<std::uint32_t>(gltf, indexAccessor, [&](std::uint32_t index, std::size_t idx)
+                                                          { indices[idx] = index; });
+    }
+
+    return std::make_tuple(vertices, indices);
 }
