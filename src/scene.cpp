@@ -10,6 +10,7 @@
 
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename,
                           Uint32 numUniformBuffers)
@@ -120,6 +121,20 @@ SDL_AppResult Init(AppState *state)
     scene.viewProj = proj * view;
 
     return SDL_APP_CONTINUE;
+}
+
+SDL_AppResult UI(AppState *state) { 
+    auto &scene = std::any_cast<SceneState &>(state->scene);
+
+    if (ImGui::Begin("Scene"))
+    {
+        ImGui::Text("Camera Position: (%.2f, %.2f, %.2f)", scene.cameraPosition.x, scene.cameraPosition.y, scene.cameraPosition.z);
+        ImGui::SliderFloat3("Light Position", glm::value_ptr(scene.light.position), -10.0f, 10.0f);
+        ImGui::ColorEdit3("Light Color", glm::value_ptr(scene.light.color));
+    }
+    ImGui::End();
+
+    return SDL_APP_CONTINUE; 
 }
 
 SDL_AppResult Quit(AppState *state)

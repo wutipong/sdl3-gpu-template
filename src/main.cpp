@@ -132,6 +132,8 @@ SDL_AppResult SDL_AppIterate(void *appstate)
                              ImVec2(300.0f, 80.0f));
         }
         ImGui::End();
+
+        UI(state);
     }
 
     ImGui::EndFrame();
@@ -165,10 +167,10 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 
         // Setup and start a render pass
         std::array targetInfo = {SDL_GPUColorTargetInfo{.texture = state->swapchainTexture,
-                                                        .load_op = SDL_GPU_LOADOP_LOAD,
-                                                        .store_op = SDL_GPU_STOREOP_STORE,
                                                         .mip_level = 0,
                                                         .layer_or_depth_plane = 0,
+                                                        .load_op = SDL_GPU_LOADOP_LOAD,
+                                                        .store_op = SDL_GPU_STOREOP_STORE,
                                                         .cycle = false}};
 
         auto *renderPass = SDL_BeginGPURenderPass(state->command_buffer, targetInfo.data(), targetInfo.size(), nullptr);

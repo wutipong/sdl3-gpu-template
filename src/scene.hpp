@@ -44,6 +44,7 @@ struct SceneState
 };
 
 SDL_AppResult Init(AppState *state);
+SDL_AppResult UI(AppState *state);
 SDL_AppResult Iterate(AppState *state);
 SDL_AppResult Quit(AppState *state);
 SDL_AppResult OnEvent(AppState *state, SDL_Event *event);
