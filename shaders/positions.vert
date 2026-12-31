@@ -6,6 +6,14 @@ layout(location = 2) in vec2 aTexcoord;
 
 layout(location = 0) out vec3 vColor;
 
+layout(std140, set = 1, binding = 0) uniform FrameUniforms {
+    mat4 uViewProj;
+};
+
+layout(std140, set = 1, binding = 1) uniform ObjectUniforms {
+    mat4 uModel;
+};
+
 void main() {
-    gl_Position = vec4(aPosition, 1.0);
+    gl_Position = uViewProj * uModel * vec4(aPosition, 1.0);
 }

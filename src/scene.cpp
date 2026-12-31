@@ -1,4 +1,5 @@
 #include "scene.hpp"
+
 #include <SDL3/SDL.h>
 #include <array>
 #include <fastgltf/core.hpp>
@@ -6,6 +7,9 @@
 #include <fastgltf/tools.hpp>
 #include <filesystem>
 #include <format>
+
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
+#include <glm/gtc/matrix_transform.hpp>
 
 SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename)
 {
@@ -97,6 +101,18 @@ SDL_AppResult Init(AppState *state)
         SDL_Log("Failed to create index buffer!");
         return SDL_APP_FAILURE;
     }
+
+    int w, h;
+    SDL_GetWindowSize(state->window, &w, &h);
+
+    scene.model = glm::mat4(1.0f);
+    scene.cameraPosition = glm::vec3(0.0f, 0.0f, 3.0f);
+
+    glm::mat4 view = glm::lookAt(scene.cameraPosition, glm::vec3(0.0f, 0.0f, -1.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(w) / static_cast<float>(h), 0.1f, 100.0f);
+    proj[1][1] *= -1.0f; // Vulkan Y-flip
+
+    scene.viewProj = proj * view;
 
     return SDL_APP_CONTINUE;
 }
@@ -355,8 +371,10 @@ SDL_AppResult Iterate(AppState *state)
         .buffer = scene.indexBuffer,
         .offset = 0,
     };
-    
+
     SDL_BindGPUIndexBuffer(renderPass, &indexBuffer, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+    SDL_PushGPUVertexUniformData(state->command_buffer, 0, &scene.viewProj, sizeof(glm::mat4));
+    SDL_PushGPUVertexUniformData(state->command_buffer, 1, &scene.model, sizeof(glm::mat4));
 
     SDL_DrawGPUPrimitives(renderPass, scene.vertices.size(), 1, 0, 0);
 

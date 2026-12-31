@@ -25,6 +25,10 @@ struct SceneState
     std::vector<Vertex> vertices = {};
     std::vector<uint32_t> indices = {};
 
+    glm::vec3 cameraPosition = glm::vec3(0.0f, 0.0f, 0.0f);
+    glm::mat4 viewProj = glm::mat4(1.0f);
+    glm::mat4 model = glm::mat4(1.0f);
+
     SDL_FColor clearColor = {0.1f, 0.1f, 0.1f, 1.0f};
 };
 
