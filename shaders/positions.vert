@@ -17,6 +17,6 @@ layout(std140, set = 1, binding = 1) uniform ObjectUniforms {
 
 void main() {
     gl_Position = uViewProj * uModel * vec4(aPosition, 1.0);
-    vWorldPos = (uViewProj * uModel * vec4(aPosition, 1.0)).xyz;
+    vWorldPos = (uModel * vec4(aPosition, 1.0)).xyz;
     vWorldNormal = mat3(uModel) * aNormal;
 }

@@ -116,25 +116,26 @@ SDL_AppResult Init(AppState *state)
 
     glm::mat4 view = glm::lookAt(scene.cameraPosition, glm::vec3(0.0f, 0.0f, -1.0f), glm::vec3(0.0f, 1.0f, 0.0f));
     glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(w) / static_cast<float>(h), 0.1f, 100.0f);
-    proj[1][1] *= -1.0f; // Vulkan Y-flip
 
     scene.viewProj = proj * view;
 
     return SDL_APP_CONTINUE;
 }
 
-SDL_AppResult UI(AppState *state) { 
+SDL_AppResult UI(AppState *state)
+{
     auto &scene = std::any_cast<SceneState &>(state->scene);
 
     if (ImGui::Begin("Scene"))
     {
-        ImGui::Text("Camera Position: (%.2f, %.2f, %.2f)", scene.cameraPosition.x, scene.cameraPosition.y, scene.cameraPosition.z);
+        ImGui::Text("Camera Position: (%.2f, %.2f, %.2f)", scene.cameraPosition.x, scene.cameraPosition.y,
+                    scene.cameraPosition.z);
         ImGui::SliderFloat3("Light Position", glm::value_ptr(scene.light.position), -10.0f, 10.0f);
         ImGui::ColorEdit3("Light Color", glm::value_ptr(scene.light.color));
     }
     ImGui::End();
 
-    return SDL_APP_CONTINUE; 
+    return SDL_APP_CONTINUE;
 }
 
 SDL_AppResult Quit(AppState *state)
@@ -410,7 +411,7 @@ SDL_AppResult Iterate(AppState *state)
     SDL_PushGPUVertexUniformData(state->command_buffer, 0, &scene.viewProj, sizeof(glm::mat4));
     SDL_PushGPUVertexUniformData(state->command_buffer, 1, &scene.model, sizeof(glm::mat4));
 
-    SDL_PushGPUFragmentUniformData(state->command_buffer, 1, &scene.light, sizeof(Light));
+    SDL_PushGPUFragmentUniformData(state->command_buffer, 0, &scene.light, sizeof(Light));
 
     SDL_DrawGPUIndexedPrimitives(renderPass, scene.indices.size(), 1, 0, 0, 0);
 

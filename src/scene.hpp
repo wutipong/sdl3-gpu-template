@@ -17,8 +17,8 @@ struct Vertex
 
 struct Light
 {
-    alignas(16) glm::vec3 position;
-    alignas(16) glm::vec3 color;
+    alignas(16) glm::vec3 position = glm::vec3(5.0f, 3.0f, 2.0f);
+    alignas(16) glm::vec3 color =glm::vec3(1.0f, 0.0f, 0.5f);
 };
 
 struct SceneState
@@ -28,7 +28,7 @@ struct SceneState
     SDL_GPUBuffer *vertexBuffer = nullptr;
     SDL_GPUBuffer *indexBuffer = nullptr;
 
-    Light light = {.position = glm::vec3(5.0f, 5.0f, 5.0f), .color = glm::vec3(1.0f)};
+    Light light;
 
     std::vector<Vertex> vertices = {};
     std::vector<uint32_t> indices = {};
