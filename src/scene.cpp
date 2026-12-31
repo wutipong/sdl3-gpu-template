@@ -144,7 +144,7 @@ SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *windo
         SDL_Log("Failed to load vertex shader!");
         return nullptr;
     }
-    auto fragmentShader = LoadShader(device, SDL_GPU_SHADERSTAGE_FRAGMENT, fragmentShaderFilename, 0);
+    auto fragmentShader = LoadShader(device, SDL_GPU_SHADERSTAGE_FRAGMENT, fragmentShaderFilename, 1);
     if (!fragmentShader)
     {
         SDL_Log("Failed to load fragment shader!");
@@ -201,6 +201,8 @@ SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *windo
         .rasterizer_state =
             SDL_GPURasterizerState{
                 .fill_mode = SDL_GPU_FILLMODE_FILL,
+                .cull_mode = SDL_GPU_CULLMODE_BACK,
+                .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE,
             },
         .target_info =
             SDL_GPUGraphicsPipelineTargetInfo{
@@ -392,6 +394,8 @@ SDL_AppResult Iterate(AppState *state)
     SDL_BindGPUIndexBuffer(renderPass, &indexBuffer, SDL_GPU_INDEXELEMENTSIZE_32BIT);
     SDL_PushGPUVertexUniformData(state->command_buffer, 0, &scene.viewProj, sizeof(glm::mat4));
     SDL_PushGPUVertexUniformData(state->command_buffer, 1, &scene.model, sizeof(glm::mat4));
+
+    SDL_PushGPUFragmentUniformData(state->command_buffer, 1, &scene.light, sizeof(Light));
 
     SDL_DrawGPUIndexedPrimitives(renderPass, scene.indices.size(), 1, 0, 0, 0);
 

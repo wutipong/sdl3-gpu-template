@@ -15,12 +15,20 @@ struct Vertex
     glm::vec2 texcoord;
 };
 
+struct Light
+{
+    alignas(16) glm::vec3 position;
+    alignas(16) glm::vec3 color;
+};
+
 struct SceneState
 {
     SDL_GPUGraphicsPipeline *pipeline = nullptr;
-    
+
     SDL_GPUBuffer *vertexBuffer = nullptr;
     SDL_GPUBuffer *indexBuffer = nullptr;
+
+    Light light = {.position = glm::vec3(5.0f, 5.0f, 5.0f), .color = glm::vec3(1.0f)};
 
     std::vector<Vertex> vertices = {};
     std::vector<uint32_t> indices = {};
@@ -28,6 +36,9 @@ struct SceneState
     glm::vec3 cameraPosition = glm::vec3(0.0f, 0.0f, 0.0f);
     glm::mat4 viewProj = glm::mat4(1.0f);
     glm::mat4 model = glm::mat4(1.0f);
+
+    glm::vec3 lightPosition = glm::vec3(0.0f, 0.0f, 0.0f);
+    glm::vec3 lightColor = glm::vec3(1.0f);
 
     SDL_FColor clearColor = {0.1f, 0.1f, 0.1f, 1.0f};
 };
