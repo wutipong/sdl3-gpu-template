@@ -4,18 +4,18 @@
 #include <filesystem>
 #include <format>
 
-namespace
+struct SceneState
 {
     SDL_GPUGraphicsPipeline *pipeline = nullptr;
     SDL_GPUBuffer *vertexBuffer = nullptr;
-    std::array vertices{
+    std::array<glm::vec3, 3> vertices{
         glm::vec3{-1.0f, -1.0f, 0.0f}, // Bottom-Left
         glm::vec3{1.0f, -1.0f, 0.0f}, // Bottom-Right
         glm::vec3{0.0f, 1.0f, 0.0f}, // Top-Middle
     };
 
-    constexpr SDL_FColor clear_color = {0.1f, 0.1f, 0.1f, 1.0f};
-} // namespace
+    SDL_FColor clearColor = {0.1f, 0.1f, 0.1f, 1.0f};
+};
 
 
 SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename)
@@ -75,17 +75,20 @@ SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::
     return shader;
 }
 
-SDL_AppResult Init(SDL_GPUDevice *device, SDL_Window *window)
+SDL_AppResult Init(AppState *state)
 {
-    pipeline = CreatePipeline(device, window, "positions.vert", "solidcolor.frag");
-    if (!pipeline)
+    state->scene = SceneState{};
+    auto &scene = std::any_cast<SceneState &>(state->scene);
+
+    scene.pipeline = CreatePipeline(state->device, state->window, "positions.vert", "solidcolor.frag");
+    if (!scene.pipeline)
     {
         SDL_Log("Failed to create graphics pipeline!");
         return SDL_APP_FAILURE;
     }
 
-    vertexBuffer = CreateVertexBuffer(device, std::span<glm::vec3>(vertices));
-    if (!vertexBuffer)
+    scene.vertexBuffer = CreateVertexBuffer(state->device, std::span<glm::vec3>(scene.vertices));
+    if (!scene.vertexBuffer)
     {
         SDL_Log("Failed to create vertex buffer!");
         return SDL_APP_FAILURE;
@@ -93,15 +96,16 @@ SDL_AppResult Init(SDL_GPUDevice *device, SDL_Window *window)
     return SDL_APP_CONTINUE;
 }
 
-SDL_AppResult Quit(SDL_GPUDevice *device)
+SDL_AppResult Quit(AppState *state)
 {
-    // Perform any necessary cleanup here
+    auto &scene = std::any_cast<SceneState &>(state->scene);
 
-    SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
+    SDL_ReleaseGPUGraphicsPipeline(state->device, scene.pipeline);
+    SDL_ReleaseGPUBuffer(state->device, scene.vertexBuffer);
     return SDL_APP_CONTINUE;
 }
 
-SDL_AppResult OnEvent(void *appstate, SDL_Event *event) { return SDL_APP_CONTINUE; }
+SDL_AppResult OnEvent(AppState *state, SDL_Event *event) { return SDL_APP_CONTINUE; }
 
 SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *window,
                                         std::string_view vertexShaderFilename, std::string_view fragmentShaderFilename)
@@ -246,30 +250,31 @@ SDL_GPUBuffer *CreateVertexBuffer(SDL_GPUDevice *device, std::span<glm::vec3> ve
     return vertexBuffer;
 }
 
-SDL_AppResult Iterate(SDL_GPUDevice *device, SDL_GPUTexture *swapchain_texture, SDL_GPUCommandBuffer *command_buffer)
+SDL_AppResult Iterate(AppState *state)
 {
-    SDL_GPUColorTargetInfo target_info = {.texture = swapchain_texture,
-                                          .clear_color = clear_color,
+    auto &scene = std::any_cast<SceneState &>(state->scene);
+    SDL_GPUColorTargetInfo target_info = {.texture = state->swapchainTexture,
+                                          .clear_color = scene.clearColor,
                                           .load_op = SDL_GPU_LOADOP_CLEAR,
                                           .store_op = SDL_GPU_STOREOP_STORE,
                                           .mip_level = 0,
                                           .layer_or_depth_plane = 0,
                                           .cycle = false};
 
-    SDL_GPURenderPass *render_pass = SDL_BeginGPURenderPass(command_buffer, &target_info, 1, nullptr);
+    SDL_GPURenderPass *renderPass = SDL_BeginGPURenderPass(state->command_buffer, &target_info, 1, nullptr);
 
-    SDL_BindGPUGraphicsPipeline(render_pass, pipeline);
+    SDL_BindGPUGraphicsPipeline(renderPass, scene.pipeline);
     std::array vertexBuffers{
         SDL_GPUBufferBinding{
-            .buffer = vertexBuffer,
+            .buffer = scene.vertexBuffer,
             .offset = 0,
         },
     };
-    SDL_BindGPUVertexBuffers(render_pass, 0, vertexBuffers.data(), vertexBuffers.size());
+    SDL_BindGPUVertexBuffers(renderPass, 0, vertexBuffers.data(), vertexBuffers.size());
 
-    SDL_DrawGPUPrimitives(render_pass, vertices.size(), 1, 0, 0);
+    SDL_DrawGPUPrimitives(renderPass, scene.vertices.size(), 1, 0, 0);
 
-    SDL_EndGPURenderPass(render_pass);
+    SDL_EndGPURenderPass(renderPass);
 
     return SDL_APP_CONTINUE;
 }

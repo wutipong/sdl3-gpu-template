@@ -4,12 +4,11 @@
 #include <SDL3/SDL_main.h>
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
-#include <numeric>
 #include "scene.hpp"
+#include "app_state.hpp"
 
 constexpr int WINDOW_MINIMUM_WIDTH = 1280;
 constexpr int WINDOW_MINIMUM_HEIGHT = 720;
@@ -18,36 +17,10 @@ constexpr auto WINDOW_FLAGS = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSI
 
 namespace
 {
-    template <std::size_t Capacity = 120>
-    struct FrameTimeHistory
+    bool UpdateDisplayScale(AppState *state)
     {
-        std::array<float, Capacity> samples{};
-        std::size_t offset = 0;
-
-        void push(float ms)
-        {
-            samples[offset] = ms;
-            offset = (offset + 1) % Capacity;
-        }
-
-        float average() const
-        {
-            float sum = std::accumulate(samples.begin(), samples.end(), 0.0f);
-            return sum / static_cast<float>(Capacity);
-        }
-
-        float max_sample() const { return *std::max_element(samples.begin(), samples.end()); }
-    };
-
-    SDL_Window *window;
-    SDL_GPUDevice *device;
-    ImGuiStyle unscaled_style;
-    FrameTimeHistory<> frameTimeHistory;
-
-    bool UpdateDisplayScale()
-    {
-        const float display_scale = SDL_GetWindowDisplayScale(window);
-        const float pixel_density = SDL_GetWindowPixelDensity(window);
+        const float display_scale = SDL_GetWindowDisplayScale(state->window);
+        const float pixel_density = SDL_GetWindowPixelDensity(state->window);
         if (display_scale <= 0.0f || pixel_density <= 0.0f)
         {
             SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Unable to get window display scale: %s", SDL_GetError());
@@ -56,7 +29,7 @@ namespace
 
         const float scale = display_scale / pixel_density;
         ImGuiStyle &style = ImGui::GetStyle();
-        style = unscaled_style;
+        style = state->unscaled_style;
         style.ScaleAllSizes(scale);
         style.FontScaleDpi = scale;
         return true;
@@ -67,50 +40,53 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 {
     SDL_Init(SDL_INIT_VIDEO);
 
-    window = SDL_CreateWindow(WINDOW_TITLE, WINDOW_MINIMUM_WIDTH, WINDOW_MINIMUM_HEIGHT, WINDOW_FLAGS);
-    if (window == nullptr)
+    auto state = new AppState{};
+    *appstate = state;
+
+    state->window = SDL_CreateWindow(WINDOW_TITLE, WINDOW_MINIMUM_WIDTH, WINDOW_MINIMUM_HEIGHT, WINDOW_FLAGS);
+    if (state->window == nullptr)
     {
         SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "Unable to create a new window.");
         return SDL_APP_FAILURE;
     }
 
-    SDL_SetWindowMinimumSize(window, WINDOW_MINIMUM_WIDTH, WINDOW_MINIMUM_HEIGHT);
+    SDL_SetWindowMinimumSize(state->window, WINDOW_MINIMUM_WIDTH, WINDOW_MINIMUM_HEIGHT);
 
-    device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL,
+    state->device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL,
                                  true, nullptr);
-    if (device == nullptr)
+    if (state->device == nullptr)
     {
         SDL_LogError(SDL_LOG_CATEGORY_GPU, "Unable to create a new renderer.");
         return SDL_APP_FAILURE;
     }
 
-    if (!SDL_ClaimWindowForGPUDevice(device, window))
+    if (!SDL_ClaimWindowForGPUDevice(state->device, state->window))
     {
         printf("Error: SDL_ClaimWindowForGPUDevice(): %s\n", SDL_GetError());
         return SDL_APP_FAILURE;
     }
-    SDL_SetGPUSwapchainParameters(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_IMMEDIATE);
+    SDL_SetGPUSwapchainParameters(state->device, state->window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_IMMEDIATE);
 
     IMGUI_CHECKVERSION();
 
     ImGui::CreateContext();
-    unscaled_style = ImGui::GetStyle();
+    state->unscaled_style = ImGui::GetStyle();
 
-    ImGui_ImplSDL3_InitForSDLGPU(window);
-    ImGui_ImplSDLGPU3_InitInfo init_info = {.Device = device,
-                                            .ColorTargetFormat = SDL_GetGPUSwapchainTextureFormat(device, window),
+    ImGui_ImplSDL3_InitForSDLGPU(state->window);
+    ImGui_ImplSDLGPU3_InitInfo init_info = {.Device = state->device,
+                                            .ColorTargetFormat = SDL_GetGPUSwapchainTextureFormat(state->device, state->window),
                                             .MSAASamples = SDL_GPU_SAMPLECOUNT_1,
                                             .SwapchainComposition = SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
                                             .PresentMode = SDL_GPU_PRESENTMODE_IMMEDIATE};
     ImGui_ImplSDLGPU3_Init(&init_info);
 
-    if (!UpdateDisplayScale())
+    if (!UpdateDisplayScale(state))
     {
         return SDL_APP_FAILURE;
     }
 
 
-    if (Init(device, window) != SDL_APP_CONTINUE)
+    if (Init(state) != SDL_APP_CONTINUE)
     {
         return SDL_APP_FAILURE;
     }
@@ -119,6 +95,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char **argv)
 
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
+    auto state = static_cast<AppState *>(appstate);
     auto startTime = SDL_GetTicksNS();
 
     ImGui_ImplSDLGPU3_NewFrame();
@@ -139,17 +116,17 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 
         if (ImGui::Begin("Performance"))
         {
-            float avg = frameTimeHistory.average();
-            float max_ms = frameTimeHistory.max_sample();
+            float avg = state->frameTimeHistory.average();
+            float max_ms = state->frameTimeHistory.max_sample();
             float fps = (avg > 0.0f) ? (1000.0f / avg) : 0.0f;
 
             char overlay[64];
             std::snprintf(overlay, sizeof(overlay), "Avg: %.2f ms (%.0f FPS) | Max: %.2f ms", avg, fps, max_ms);
 
             // Scale 0.0 ms to 33.3 ms (30 FPS ceiling) so 16.67 ms (60 FPS) sits right in the middle
-            ImGui::PlotLines("##frametime", frameTimeHistory.samples.data(),
-                             static_cast<int>(frameTimeHistory.samples.size()),
-                             static_cast<int>(frameTimeHistory.offset), overlay, 0.0f, 33.33f, ImVec2(300.0f, 80.0f));
+            ImGui::PlotLines("##frametime", state->frameTimeHistory.samples.data(),
+                             static_cast<int>(state->frameTimeHistory.samples.size()),
+                             static_cast<int>(state->frameTimeHistory.offset), overlay, 0.0f, 33.33f, ImVec2(300.0f, 80.0f));
         }
         ImGui::End();
     }
@@ -159,20 +136,20 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 
     if (hello)
     {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Hello", "Hello World", window);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Hello", "Hello World", state->window);
     }
 
 
-    SDL_GPUCommandBuffer *commandBuffer = SDL_AcquireGPUCommandBuffer(device); // Acquire a GPU command buffer
+    SDL_GPUCommandBuffer *commandBuffer = SDL_AcquireGPUCommandBuffer(state->device); // Acquire a GPU command buffer
 
-    SDL_GPUTexture *swapchainTexture;
-    SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer, window, &swapchainTexture, nullptr,
+    SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer, state->window, &state->swapchainTexture, nullptr,
                                           nullptr); // Acquire a swapchain texture
 
-    if (swapchainTexture != nullptr)
+
+    if (state->swapchainTexture != nullptr)
     {
 
-        if (Iterate(device, swapchainTexture, commandBuffer) != SDL_APP_CONTINUE)
+        if (Iterate(state) != SDL_APP_CONTINUE)
         {
             SDL_Log("Iterate returned failure");
             return SDL_APP_FAILURE;
@@ -184,7 +161,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
         ImGui_ImplSDLGPU3_PrepareDrawData(drawData, commandBuffer);
 
         // Setup and start a render pass
-        std::array targetInfo = {SDL_GPUColorTargetInfo{.texture = swapchainTexture,
+        std::array targetInfo = {SDL_GPUColorTargetInfo{.texture = state->swapchainTexture,
                                                         .load_op = SDL_GPU_LOADOP_LOAD,
                                                         .store_op = SDL_GPU_STOREOP_STORE,
                                                         .mip_level = 0,
@@ -203,42 +180,44 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     SDL_SubmitGPUCommandBuffer(commandBuffer);
 
     auto endTime = SDL_GetTicksNS();
-    frameTimeHistory.push((endTime - startTime) / 1'000'000.0f); // Convert nanoseconds to milliseconds
+    state->frameTimeHistory.push((endTime - startTime) / 1'000'000.0f); // Convert nanoseconds to milliseconds
 
     return SDL_APP_CONTINUE;
 }
 
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
+    auto state = static_cast<AppState *>(appstate);
     ImGui_ImplSDL3_ProcessEvent(event);
     if (event->type == SDL_EVENT_QUIT)
     {
         return SDL_APP_SUCCESS;
     }
-    if (event->type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED && event->window.windowID == SDL_GetWindowID(window))
-    {
-        if (!UpdateDisplayScale())
+    if (event->type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED && event->window.windowID == SDL_GetWindowID(state->window))
+    {   
+        if (!UpdateDisplayScale(state))
         {
             return SDL_APP_FAILURE;
         }
     }
 
-    return OnEvent(appstate, event);
+    return OnEvent(state, event);
 }
 
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
-    SDL_WaitForGPUIdle(device);
-    Quit(device);
+    auto state = static_cast<AppState *>(appstate);
+    SDL_WaitForGPUIdle(state->device);
+    Quit(state);
 
     ImGui_ImplSDL3_Shutdown();
     ImGui_ImplSDLGPU3_Shutdown();
     ImGui::DestroyContext();
 
-    SDL_ReleaseWindowFromGPUDevice(device, window);
-    SDL_DestroyGPUDevice(device);
+    SDL_ReleaseWindowFromGPUDevice(state->device, state->window);
+    SDL_DestroyGPUDevice(state->device);
 
-    SDL_DestroyWindow(window);
+    SDL_DestroyWindow(state->window);
 
     SDL_Quit();
 }
