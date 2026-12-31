@@ -71,7 +71,7 @@ function(target_compile_shaders TARGET_NAME)
             add_custom_command(
                 OUTPUT "${OUT_DXIL}"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/shaders"
-                COMMAND "${SHADERCROSS_EXECUTABLE}" "${OUT_SPV}" -o "${OUT_DXIL}" --target dxil
+                COMMAND "${SHADERCROSS_EXECUTABLE}" "${OUT_SPV}" -o "${OUT_DXIL}"
                 DEPENDS "${OUT_SPV}"
                 COMMENT "Compiling shader ${SHADER_NAME} to DXIL with shadercross"
                 VERBATIM
@@ -82,7 +82,12 @@ function(target_compile_shaders TARGET_NAME)
         list(APPEND SHADER_OUTPUTS "${OUT_SPV}" "${OUT_MSL}")
     endforeach()
 
-    add_custom_target(${TARGET_NAME}_Shaders DEPENDS ${SHADER_OUTPUTS})
+    add_custom_target(${TARGET_NAME}_Shaders
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${TARGET_NAME}>/shaders"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${SHADER_OUTPUTS} "$<TARGET_FILE_DIR:${TARGET_NAME}>/shaders"
+        DEPENDS ${SHADER_OUTPUTS}
+        VERBATIM
+    )
     add_dependencies(${TARGET_NAME} ${TARGET_NAME}_Shaders)
 endfunction()
 
