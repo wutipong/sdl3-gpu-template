@@ -52,7 +52,8 @@ SDL_AppResult OnEvent(AppState *state, SDL_Event *event);
 SDL_GPUShader *LoadShader(SDL_GPUDevice *device, SDL_GPUShaderStage stage, std::string_view shaderFilename,
                           Uint32 numUniformBuffers);
 SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *window,
-                                        std::string_view vertexShaderFilename, std::string_view fragmentShaderFilename);
+                                        std::string_view vertexShaderFilename, uint32_t numVertexUniformBuffers,
+                                        std::string_view fragmentShaderFilename, uint32_t numFragmentUniformBuffers);
 
 SDL_GPUBuffer *CreateVertexBuffer(SDL_GPUDevice *device, std::span<Vertex> vertices);
 SDL_GPUBuffer *CreateIndexBuffer(SDL_GPUDevice *device, std::span<uint32_t> indices);

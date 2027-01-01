@@ -79,7 +79,7 @@ SDL_AppResult Init(AppState *state)
     state->scene = SceneState{};
     auto &scene = std::any_cast<SceneState &>(state->scene);
 
-    scene.pipeline = CreatePipeline(state->device, state->window, "positions.vert", "solidcolor.frag");
+    scene.pipeline = CreatePipeline(state->device, state->window, "positions.vert", 2, "solidcolor.frag", 1 );
     if (!scene.pipeline)
     {
         SDL_Log("Failed to create graphics pipeline!");
@@ -152,15 +152,17 @@ SDL_AppResult Quit(AppState *state)
 SDL_AppResult OnEvent(AppState *state, SDL_Event *event) { return SDL_APP_CONTINUE; }
 
 SDL_GPUGraphicsPipeline *CreatePipeline(SDL_GPUDevice *device, SDL_Window *window,
-                                        std::string_view vertexShaderFilename, std::string_view fragmentShaderFilename)
+                                        std::string_view vertexShaderFilename, uint32_t numVertexUniformBuffers,
+                                        std::string_view fragmentShaderFilename, uint32_t numFragmentUniformBuffers)
 {
-    auto vertexShader = LoadShader(device, SDL_GPU_SHADERSTAGE_VERTEX, vertexShaderFilename, 2);
+    auto vertexShader = LoadShader(device, SDL_GPU_SHADERSTAGE_VERTEX, vertexShaderFilename, numVertexUniformBuffers);
     if (!vertexShader)
     {
         SDL_Log("Failed to load vertex shader!");
         return nullptr;
     }
-    auto fragmentShader = LoadShader(device, SDL_GPU_SHADERSTAGE_FRAGMENT, fragmentShaderFilename, 1);
+    auto fragmentShader =
+        LoadShader(device, SDL_GPU_SHADERSTAGE_FRAGMENT, fragmentShaderFilename, numFragmentUniformBuffers);
     if (!fragmentShader)
     {
         SDL_Log("Failed to load fragment shader!");
